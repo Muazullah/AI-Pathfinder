@@ -3,6 +3,8 @@ import time
 from grid import create_grid
 from utils import get_path, draw
 from algorithms import bfs, dfs, dijkstra, astar, greedy, bidirectional_bfs
+import matplotlib.pyplot as plt
+import numpy as np
 
 ALGOS = {
     "BFS": bfs,
@@ -22,6 +24,59 @@ ALGO_DESCRIPTIONS = {
     "Bidirectional BFS": "Searches from both ends simultaneously. Great efficiency.",
 }
 
+# ── Store metrics for comparison chart ──────────────
+algo_metrics = {algo: {"times": [], "efficiency": [], "path_lengths": []} for algo in ALGOS}
+
+def generate_performance_chart():
+    """Generate a beautiful performance comparison chart"""
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4), facecolor='#060912')
+    fig.patch.set_alpha(1.0)
+    
+    algos_with_data = [a for a in ALGOS.keys() if algo_metrics[a]["times"]]
+    
+    if not algos_with_data:
+        return fig
+    
+    colors = ['#a78bfa', '#60a5fa', '#34d399', '#fbbf24', '#f87171', '#ec4899']
+    color_map = {algo: colors[i % len(colors)] for i, algo in enumerate(ALGOS.keys())}
+    
+    # ── Chart 1: Execution Time ────────────────────────
+    ax1 = axes[0]
+    avg_times = [np.mean(algo_metrics[a]["times"]) for a in algos_with_data]
+    bars1 = ax1.bar(algos_with_data, avg_times, color=[color_map[a] for a in algos_with_data], alpha=0.8, edgecolor='#1e2535', linewidth=1.5)
+    ax1.set_ylabel('Time (seconds)', color='#94a3b8', fontfamily='monospace', fontsize=9, fontweight=600)
+    ax1.set_title('Execution Time', color='#e2e8f8', fontfamily='Syne', fontsize=12, fontweight=700, pad=15)
+    ax1.set_facecolor('#0d1117')
+    ax1.grid(axis='y', alpha=0.15, linestyle='--', color='#1e2535')
+    ax1.tick_params(colors='#64748b', labelsize=8)
+    plt.setp(ax1.xaxis.get_majorticklabels(), rotation=45, ha='right', fontsize=8, color='#94a3b8')
+    
+    # ── Chart 2: Search Efficiency ─────────────────────
+    ax2 = axes[1]
+    avg_efficiency = [np.mean(algo_metrics[a]["efficiency"]) for a in algos_with_data]
+    bars2 = ax2.bar(algos_with_data, avg_efficiency, color=[color_map[a] for a in algos_with_data], alpha=0.8, edgecolor='#1e2535', linewidth=1.5)
+    ax2.set_ylabel('Efficiency (%)', color='#94a3b8', fontfamily='monospace', fontsize=9, fontweight=600)
+    ax2.set_title('Search Coverage', color='#e2e8f8', fontfamily='Syne', fontsize=12, fontweight=700, pad=15)
+    ax2.set_facecolor('#0d1117')
+    ax2.grid(axis='y', alpha=0.15, linestyle='--', color='#1e2535')
+    ax2.tick_params(colors='#64748b', labelsize=8)
+    plt.setp(ax2.xaxis.get_majorticklabels(), rotation=45, ha='right', fontsize=8, color='#94a3b8')
+    ax2.set_ylim([0, 105])
+    
+    # ── Chart 3: Path Length ────────────────────────────
+    ax3 = axes[2]
+    avg_path = [np.mean(algo_metrics[a]["path_lengths"]) if algo_metrics[a]["path_lengths"] else 0 for a in algos_with_data]
+    bars3 = ax3.bar(algos_with_data, avg_path, color=[color_map[a] for a in algos_with_data], alpha=0.8, edgecolor='#1e2535', linewidth=1.5)
+    ax3.set_ylabel('Path Length (steps)', color='#94a3b8', fontfamily='monospace', fontsize=9, fontweight=600)
+    ax3.set_title('Solution Quality', color='#e2e8f8', fontfamily='Syne', fontsize=12, fontweight=700, pad=15)
+    ax3.set_facecolor('#0d1117')
+    ax3.grid(axis='y', alpha=0.15, linestyle='--', color='#1e2535')
+    ax3.tick_params(colors='#64748b', labelsize=8)
+    plt.setp(ax3.xaxis.get_majorticklabels(), rotation=45, ha='right', fontsize=8, color='#94a3b8')
+    
+    plt.tight_layout()
+    return fig
+
 def run(algo, grid_size, density):
     grid_size = int(grid_size)
     grid = create_grid(grid_size, density / 100.0)
@@ -39,6 +94,11 @@ def run(algo, grid_size, density):
     total_cells = grid_size * grid_size
     efficiency = round((len(visited) / total_cells) * 100, 1) if total_cells > 0 else 0
     found = len(path) > 0
+
+    # ── Store metrics ────────────────────────────────────
+    algo_metrics[algo]["times"].append(elapsed)
+    algo_metrics[algo]["efficiency"].append(efficiency)
+    algo_metrics[algo]["path_lengths"].append(len(path) if found else 0)
 
     optimality = {
         "BFS": "✅ Optimal",
@@ -61,7 +121,10 @@ def run(algo, grid_size, density):
   <div class="result-row"><span class="lbl">Optimality</span><span class="val">{optimality}</span></div>
 </div>
 """
-    return img, result_md
+    
+    chart = generate_performance_chart()
+    
+    return img, result_md, chart
 
 
 CSS = """
@@ -284,6 +347,10 @@ with gr.Blocks(css=CSS, theme=gr.themes.Base()) as demo:
             gr.HTML('<div class="panel-title" style="margin-top:18px">Results</div>')
             results_md = gr.HTML(value='<div class="result-card" style="color:#475569;font-family:JetBrains Mono,monospace;font-size:0.8rem;padding:16px">Run an algorithm to see results...</div>')
 
+    # ── BOTTOM: Performance Chart ───────────────────────
+    gr.HTML('<div class="panel-title" style="margin: 28px 0 12px 24px;">Performance Comparison</div>')
+    chart_out = gr.Plot(label="Algorithm Performance Metrics", show_label=False)
+
     gr.HTML('<div class="app-footer">AI PATHFINDING VISUALIZER · FYP · BUILT WITH GRADIO + PYTHON</div>')
 
     # ── Event wiring ─────────────────────────────────────
@@ -296,8 +363,8 @@ with gr.Blocks(css=CSS, theme=gr.themes.Base()) as demo:
     run_btn.click(
         fn=run,
         inputs=[algo_dd, grid_size_sl, density_sl],
-        outputs=[img_out, results_md],
+        outputs=[img_out, results_md, chart_out],
     )
 
 if __name__ == "__main__":
-    demo.launch(server_name="127.0.0.1", server_port=7860)
+    demo.launch(share=True, server_name="0.0.0.0", server_port=7860)
